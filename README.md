@@ -1,19 +1,24 @@
-# Persona Chat
+<div align="center">
 
-<p align="center">
-  <img src="public/favicon.svg" alt="Persona Chat" width="144" height="144">
-</p>
+# 🎭 Persona Chat
+
+**基于 Cloudflare Workers AI 的高性能边缘端 AI 角色聊天应用**
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange?logo=cloudflare)](https://workers.cloudflare.com/)
 [![Workers AI](https://img.shields.io/badge/Workers-AI-blue)](https://developers.cloudflare.com/workers-ai/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Deploy to Cloudflare Workers](https://img.shields.io/badge/Deploy%20to-Cloudflare-F38020?logo=cloudflare)](https://deploy.workers.cloudflare.com/?url=YOUR_REPO_URL)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-基于 Cloudflare Workers AI 的 `llm-chat-app-template` 模板，历经大规模重构演化而来的 AI 角色聊天应用：通过系统提示词注入角色设定，让 AI 以特定身份、性格与语气与访客对话，而非通用助手。全栈运行在全球边缘节点。
+[在线 Demo](https://chat.vespeng.tech) · [报告 Bug](https://github.com/vespeng/persona-chat/issues) · [提交需求](https://github.com/vespeng/persona-chat/issues)
+
+</div>
+
+基于 Cloudflare Workers AI 的 `llm-chat-app-template` 模板，历经大规模重构演化而来的 AI 角色聊天应用：通过系统提示词注入角色设定，让 AI 以特定身份、性格与语气与访客聊天，而非通用助手。全栈运行在全球边缘节点。
 
 ## 特性
 
-- 🎭 **AI 角色化** - 通过系统提示词定义角色身份、性格、语气、回答方式与行为底线，对话有"人味儿"
+- 🎭 **AI 角色化** - 通过系统提示词定义角色身份、性格、语气、回答方式与行为底线，聊天有"人味儿"
 - 🗄️ **提示词 KV 化管理** - 系统提示词存储于 Cloudflare KV，随时更新无需重新部署，读取失败自动降级为内置默认提示词
 - ⚡ **流式响应** - 基于 SSE (Server-Sent Events) 实时流式输出，兼容 Workers AI 与 OpenAI 两种响应格式
 - 📝 **Markdown 渲染** - 基于 Marked.js 实时渲染 AI 回复，代码块、列表、加粗直接呈现
