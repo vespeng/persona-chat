@@ -1,35 +1,20 @@
-<div align="center">
+# Persona Chat
 
-# 🎭 Persona Chat
+基于 Cloudflare Workers AI 的 AI 角色聊天应用，在 `llm-chat-app-template` 模板基础上开发。通过系统提示词注入角色设定，让 AI 以指定的身份、性格和语气与访客聊天，而不是作为通用助手。
 
-**基于 Cloudflare Workers AI 的高性能边缘端 AI 角色聊天应用**
+在线 Demo：https://chat.vespeng.tech
 
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange?logo=cloudflare)](https://workers.cloudflare.com/)
-[![Workers AI](https://img.shields.io/badge/Workers-AI-blue)](https://developers.cloudflare.com/workers-ai/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript)](https://www.typescriptlang.org/)
-[![Deploy to Cloudflare Workers](https://img.shields.io/badge/Deploy%20to-Cloudflare-F38020?logo=cloudflare)](https://deploy.workers.cloudflare.com/?url=YOUR_REPO_URL)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+## 功能
 
-[在线 Demo](https://chat.vespeng.tech) · [报告 Bug](https://github.com/vespeng/persona-chat/issues) · [提交需求](https://github.com/vespeng/persona-chat/issues)
-
-</div>
-
-基于 Cloudflare Workers AI 的 `llm-chat-app-template` 模板，历经大规模重构演化而来的 AI 角色聊天应用：通过系统提示词注入角色设定，让 AI 以特定身份、性格与语气与访客聊天，而非通用助手。全栈运行在全球边缘节点。
-
-## 特性
-
-- 🎭 **AI 角色化** - 通过系统提示词定义角色身份、性格、语气、回答方式与行为底线，聊天有"人味儿"
-- 🗄️ **提示词 KV 化管理** - 系统提示词存储于 Cloudflare KV，随时更新无需重新部署，读取失败自动降级为内置默认提示词
-- ⚡ **流式响应** - 基于 SSE (Server-Sent Events) 实时流式输出，兼容 Workers AI 与 OpenAI 两种响应格式
-- 📝 **Markdown 渲染** - 基于 Marked.js 实时渲染 AI 回复，代码块、列表、加粗直接呈现
-- 🌗 **主题切换** - 深色/浅色主题一键切换，配合圆形展开过渡动画
-- 💬 **沉浸式聊天体验** - 随机欢迎语、欢迎页到聊天页的自然过渡、输入框自动增高
-- 🔄 **本地历史管理** - 客户端维护会话历史，无需后端存储
-- 🧠 **Workers AI 驱动** - 默认使用 Llama 3.1 8B 模型，模型与页面标题均可通过环境变量配置
-- 🛠️ **TypeScript 全栈** - 类型安全，开发体验更佳
-- 📱 **移动端友好** - 自适应布局，随时随地使用
-- 🔬 **可观测性** - 内置日志记录，便于调试与监控
-- 🌍 **边缘部署** - 全球 CDN 加速，低延迟访问
+- 角色化对话：通过系统提示词定义角色身份、性格、语气、回答方式和行为底线
+- 提示词 KV 化管理：系统提示词存储在 Cloudflare KV 中，修改后无需重新部署；读取失败时降级为内置默认提示词
+- 流式响应：基于 SSE 实时流式输出，兼容 Workers AI 与 OpenAI 两种响应格式
+- Markdown 渲染：助手回复使用 Marked.js 渲染，支持代码块、列表、加粗等格式；用户消息按纯文本显示
+- 主题切换：支持深色和浅色主题切换，并跟随系统主题变化
+- 聊天交互：随机欢迎语、欢迎页过渡、输入框自动增高、回车发送
+- 会话历史：保存在当前页面的内存中，刷新后清空，不需要后端存储
+- 可配置：模型 ID 和页面标题可通过环境变量配置
+- 移动端适配：响应式布局，移动端隐藏主题切换按钮
 
 ## 技术栈
 
@@ -37,17 +22,17 @@
 |------|------|
 | 运行时 | Cloudflare Workers |
 | AI 引擎 | Workers AI (Llama 3.1 8B) |
-| 语言 | TypeScript 5.9 |
+| 语言 | TypeScript 7.1 |
 | 包管理 | pnpm |
 | 前端 | 原生 HTML/CSS/JavaScript + Marked.js |
-| 测试框架 | Vitest |
+| 测试工具 | Vitest |
 
 ## 快速开始
 
 ### 先决条件
 
-- [Node.js](https://nodejs.org/) v18+
-- [pnpm](https://pnpm.io/) (推荐) 或 npm
+- [Node.js](https://nodejs.org/) v22.19+
+- [pnpm](https://pnpm.io/)
 - [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
 - 拥有 Workers AI 访问权限的 Cloudflare 账户
 
@@ -73,17 +58,17 @@ pnpm run dev
 
 访问 http://localhost:8787 即可预览。
 
-> ⚠️ **注意**: 本地开发期间调用 Workers AI 会访问 Cloudflare 账户，可能产生费用。
+> 注意：本地开发期间调用 Workers AI 会访问 Cloudflare 账户，可能产生费用。
 
 ### 部署
 
-> ⚠️ 如需 KV 存储提示词，请先在控制台创建并绑定 KV 命名空间（见下文「自定义 AI 角色」），绑定关系在控制台配置，无需修改 `wrangler.jsonc`。
+> 如需使用 KV 存储提示词，请先在控制台创建并绑定 KV 命名空间（见下文「自定义 AI 角色」），绑定关系在控制台配置，无需修改 `wrangler.jsonc`。
 
 ```bash
 pnpm run deploy
 ```
 
-部署成功后，Workers 将在全球边缘节点运行。
+部署完成后即可通过 Workers 分配到的地址访问。
 
 ### 查看日志
 
@@ -104,6 +89,7 @@ persona-chat/
 │   ├── index.ts             # Worker 入口 & API 路由（含默认提示词兜底）
 │   └── types.ts             # TypeScript 类型定义
 ├── wrangler.jsonc           # Cloudflare Workers 配置
+├── pnpm-workspace.yaml      # pnpm 构建脚本许可配置
 ├── .env.example             # 环境变量示例（复制为 .dev.vars 可本地覆盖）
 ├── tsconfig.json            # TypeScript 配置
 └── package.json             # 项目依赖
@@ -193,25 +179,11 @@ curl -X POST https://your-worker.workers.dev/api/chat \
 - 回答方式与输出要求
 - 行为底线与禁忌
 
-> 💡 **更新即时生效**：修改 KV 中 `system_prompt` 的值后，全球分发通常约 60 秒生效，无需重新部署。
+> 更新即时生效：修改 KV 中 `system_prompt` 的值后，全球分发通常约 60 秒生效，无需重新部署。
 >
-> 🛟 **兜底机制**：KV 未绑定、读取失败或键不存在时，自动降级为 `src/index.ts` 中内置的 `DEFAULT_SYSTEM_PROMPT`（通用助手提示词）。
+> 兜底机制：KV 未绑定、读取失败或键不存在时，自动降级为 `src/index.ts` 中内置的 `DEFAULT_SYSTEM_PROMPT`（通用助手提示词）。
 >
-> 🖥️ **本地开发**：控制台绑定仅线上生效。本地 `wrangler dev`（本地模式）没有该绑定，会走默认提示词；如需联调线上 KV，可用 `wrangler dev --remote`。
-
-### 启用 AI Gateway
-
-取消 `src/index.ts` 中 AI Gateway 配置的注释：
-
-```typescript
-{
-  gateway: {
-    id: "YOUR_GATEWAY_ID",
-    skipCache: false,
-    cacheTtl: 3600,
-  },
-}
-```
+> 本地开发：控制台绑定仅线上生效。本地 `wrangler dev`（本地模式）没有该绑定，会走默认提示词；如需联调线上 KV，可用 `wrangler dev --remote`。
 
 ### 自定义 UI 样式
 
@@ -219,11 +191,13 @@ curl -X POST https://your-worker.workers.dev/api/chat \
 
 ```css
 :root {
-  --primary-color: #007bff;
-  --background-color: #ffffff;
+  --color-primary: #1E80FF;
+  --color-bg: #ffffff;
   /* ... */
 }
 ```
+
+暗色主题的变量在 `[data-theme="dark"]` 中定义。
 
 ## NPM Scripts
 
@@ -232,7 +206,7 @@ curl -X POST https://your-worker.workers.dev/api/chat \
 | `pnpm run dev` | 启动本地开发服务器 |
 | `pnpm run deploy` | 部署到 Cloudflare Workers |
 | `pnpm run check` | 类型检查 + 部署预检 |
-| `pnpm run test` | 运行测试 |
+| `pnpm run test` | 启动 Vitest（当前仓库暂无测试用例） |
 | `pnpm run cf-typegen` | 生成 Worker 类型定义 |
 
 ## 相关资源
@@ -245,7 +219,3 @@ curl -X POST https://your-worker.workers.dev/api/chat \
 ## License
 
 [MIT](LICENSE)
-
----
-
-> 🚀 由 [Cloudflare Workers](https://workers.cloudflare.com/) 驱动

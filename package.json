@@ -5,8 +5,7 @@
 		"label": "LLM Chat App",
 		"products": [
 			"Workers",
-			"Workers AI",
-			"AI Gateway"
+			"Workers AI"
 		],
 		"categories": [
 			"ai"
@@ -17,14 +16,18 @@
 		"publish": true
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-pool-workers": "^0.10.11",
-		"@cloudflare/workers-types": "^4.20250425.0",
-		"@types/node": "24.10.1",
-		"typescript": "5.9.3",
-		"vitest": "4.1.0",
-		"wrangler": "^4.58.0"
+		"@cloudflare/vitest-plugin": "^1.13.0",
+		"@cloudflare/workers-types": "^4.20260702.1",
+		"@types/node": "26.6.12",
+		"typescript": "7.1.2",
+		"vitest": "5.1.2",
+		"wrangler": "^4.176.0"
 	},
 	"private": true,
+	"packageManager": "pnpm@10.30.2",
+	"engines": {
+		"node": ">=22.19.0"
+	},
 	"scripts": {
 		"cf-typegen": "wrangler types",
 		"check": "tsc --noEmit && wrangler deploy --dry-run",
@@ -33,7 +36,5 @@
 		"start": "wrangler dev",
 		"test": "vitest"
 	},
-	"dependencies": {
-		"pnpm": "^10.30.2"
-	}
+	"dependencies": {}
 }

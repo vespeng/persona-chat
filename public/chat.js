@@ -5,8 +5,7 @@
  */
 
 // ===================== Theme Toggle =====================
-// Initial theme is already set by inline script in <head> before CSS loads.
-// Here we only register the system preference listener.
+// 初始主题由 <head> 内联脚本设置，此处仅监听系统主题变化。
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
 	const newTheme = e.matches ? "dark" : "light";
 	document.documentElement.setAttribute("data-theme", newTheme);
@@ -19,29 +18,24 @@ document.getElementById("theme-toggle").addEventListener("click", function () {
 	const newTheme = isDark ? "light" : "dark";
 	const overlay = document.getElementById("theme-overlay");
 
-	// Add transitioning class so input box transitions colors in sync
+	// 从 CSS 变量读取切换前后的背景色，避免在脚本中硬编码颜色
+	const oldBg = getComputedStyle(html).getPropertyValue("--color-bg").trim();
 	document.body.classList.add("theme-transitioning");
-
-	// Apply the new theme immediately so content colors update
 	html.setAttribute("data-theme", newTheme);
 	localStorage.setItem("theme", newTheme);
+	const newBg = getComputedStyle(html).getPropertyValue("--color-bg").trim();
 
-	// Set html background to NEW theme color (revealed as overlay shrinks)
-	html.style.backgroundColor = isDark ? "#ffffff" : "#1a1b1e";
-	// Make body background transparent so overlay (behind content) is visible
+	// 同时设置页面背景与遮罩层颜色，由遮罩动画揭示新主题
+	html.style.backgroundColor = newBg;
 	document.body.style.backgroundColor = "transparent";
+	overlay.style.backgroundColor = oldBg;
 
-	// Set overlay to OLD theme bg color (covers old background initially)
-	overlay.style.backgroundColor = isDark ? "#1a1b1e" : "#ffffff";
-
-	// Light → Dark: circle center at bottom-right (100% 100%), new theme reveals from top-left to bottom-right
-	// Dark → Light: circle center at top-left (0% 0%), new theme reveals from bottom-right to top-left
+	// 浅色转深色从右下角扩散，深色转浅色从左上角扩散
 	const circleCenter = isDark ? "0% 0%" : "100% 100%";
 
 	overlay.style.clipPath = `circle(150% at ${circleCenter})`;
 	overlay.style.display = "block";
 
-	// Animate the overlay shrinking from full to zero, revealing the new theme background
 	const animation = overlay.animate(
 		[
 			{ clipPath: `circle(150% at ${circleCenter})` },
@@ -50,97 +44,83 @@ document.getElementById("theme-toggle").addEventListener("click", function () {
 		{
 			duration: 800,
 			easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-		}
+		},
 	);
 
 	animation.onfinish = () => {
 		overlay.style.display = "none";
 		overlay.style.clipPath = "";
-		// Restore body background from CSS variable
 		document.body.style.backgroundColor = "";
-		// Remove html inline background (CSS variable takes over)
 		html.style.backgroundColor = "";
-		// Remove transitioning class (restore fast border-color transition for focus)
 		document.body.classList.remove("theme-transitioning");
 	};
 });
 
 // ===================== Chat App =====================
 
-// Welcome messages list - randomly pick one on load
-const welcomeMessages = [
+const WELCOME_MESSAGES = [
 	"👋 Hi！有什么想聊的吗？",
 	"😊 嘿！想聊点什么呢？",
 	"🌟 嗨！来聊聊天～",
 	"💬 你好！随便聊聊？",
-	"🌞 哈喽！今天心情怎么样？"
+	"🌞 哈喽！今天心情怎么样？",
 ];
-const randomWelcome = welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
+
+const PLACEHOLDER = "Ask me anything...";
+const ERROR_MESSAGE = "Sorry, there was an error processing your request.";
+const SCROLL_THROTTLE_MS = 60;
 
 // DOM elements
 const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
 const sendButton = document.getElementById("send-button");
-const welcomeContainer = document.getElementById("welcome-container");
 
-// Set random welcome message
-const welcomeTitle = welcomeContainer.querySelector("h1");
-if (welcomeTitle) welcomeTitle.textContent = randomWelcome;
+// 随机展示一条欢迎语
+document.querySelector(".welcome-container h1").textContent =
+	WELCOME_MESSAGES[Math.floor(Math.random() * WELCOME_MESSAGES.length)];
 
 // Chat state
 let chatHistory = [];
 let isProcessing = false;
-let chatStarted = false;
 
-// 流式滚动节流：避免每个 SSE chunk 都触发一次 scrollTo，导致动画互相打断和卡顿
 let scrollScheduled = false;
-const SCROLL_FRAME_MS = 60; // ~16fps 足够平滑，同时大幅减少 reflow
-let lastScrollTs = 0;
+let lastScrollAt = 0;
 
 /**
- * 平滑滚动到聊天容器底部（节流版）
- * - 用 requestAnimationFrame 合并同一帧内的多次调用
- * - 限制触发频率，避免流式渲染时频繁打断滚动动画
+ * 滚动到聊天区域底部，并按固定间隔节流，避免流式渲染时频繁打断滚动动画。
  */
 function scheduleScrollToBottom() {
 	if (scrollScheduled) return;
 	scrollScheduled = true;
 
-	const now = performance.now();
-	const elapsed = now - lastScrollTs;
-	const delay = elapsed >= SCROLL_FRAME_MS ? 0 : SCROLL_FRAME_MS - elapsed;
-
+	const delay = Math.max(0, SCROLL_THROTTLE_MS - (performance.now() - lastScrollAt));
 	setTimeout(() => {
 		scrollScheduled = false;
-		lastScrollTs = performance.now();
-		requestAnimationFrame(() => {
-			if (!chatMessages) return;
-			// 标记滚动中，让滚动条样式保持可见
-			chatMessages.classList.add("is-scrolling");
-			chatMessages.scrollTo({
-				top: chatMessages.scrollHeight,
-				behavior: "smooth",
-			});
+		lastScrollAt = performance.now();
+		chatMessages.classList.add("is-scrolling");
+		chatMessages.scrollTo({
+			top: chatMessages.scrollHeight,
+			behavior: "smooth",
 		});
 	}, delay);
 }
 
 // 滚动结束后移除 is-scrolling 标记
 let scrollEndTimer = null;
-chatMessages?.addEventListener("scroll", () => {
-	if (scrollEndTimer) clearTimeout(scrollEndTimer);
+chatMessages.addEventListener("scroll", () => {
+	clearTimeout(scrollEndTimer);
 	scrollEndTimer = setTimeout(() => {
-		chatMessages?.classList.remove("is-scrolling");
+		chatMessages.classList.remove("is-scrolling");
 	}, 400);
 });
 
-// Auto-resize textarea as user types
+// 输入框随内容自适应高度
 userInput.addEventListener("input", function () {
 	this.style.height = "auto";
 	this.style.height = this.scrollHeight + "px";
 });
 
-// Send message on Enter (without Shift), but not during IME composition
+// 回车发送，Shift+回车换行，输入法组合输入期间不触发
 userInput.addEventListener("keydown", function (e) {
 	if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 		e.preventDefault();
@@ -148,56 +128,86 @@ userInput.addEventListener("keydown", function (e) {
 	}
 });
 
-// Send button click handler
 sendButton.addEventListener("click", sendMessage);
 
 /**
- * Sends a message to the chat API and processes the response
+ * 发送消息并处理流式响应。
  */
 async function sendMessage() {
 	const message = userInput.value.trim();
-
-	// Don't send empty messages
 	if (message === "" || isProcessing) return;
 
-	// 首次发送消息时，切换到聊天界面
-	if (!chatStarted) {
-		chatStarted = true;
-		// 直接切换到聊天界面，让CSS过渡效果自然发生
+	// 首次发送时切换到聊天界面
+	if (!document.body.classList.contains("chat-started")) {
 		document.body.classList.add("chat-started");
-		// 清除初始的欢迎消息
 		chatMessages.innerHTML = "";
 	}
 
-	// Disable input while processing
 	isProcessing = true;
 	userInput.disabled = true;
 	sendButton.disabled = true;
 
-	// Add user message to chat
 	addMessageToChat("user", message);
-
-	// Clear input
 	userInput.value = "";
 	userInput.style.height = "auto";
 
-	// Show typing indicator in input
+	// 响应期间以占位符提示当前状态
 	userInput.placeholder = "AI is thinking...";
 	userInput.classList.add("thinking");
 
-	// Add message to history
 	chatHistory.push({ role: "user", content: message });
 
-	try {
-		// Create new assistant response element
-		const assistantMessageEl = document.createElement("div");
-		assistantMessageEl.className = "message assistant-message";
-		chatMessages.appendChild(assistantMessageEl);
+	const assistantMessageEl = document.createElement("div");
+	assistantMessageEl.className = "message assistant-message";
+	let responseText = "";
+	let renderFrame = null;
 
-		// Scroll to bottom
+	// 同一帧内多次增量合并为一次渲染，降低流式输出时的重排开销
+	const flushAssistantText = () => {
+		if (renderFrame !== null) return;
+		renderFrame = requestAnimationFrame(() => {
+			renderFrame = null;
+			assistantMessageEl.innerHTML = marked.parse(responseText).trimEnd();
+			scheduleScrollToBottom();
+		});
+	};
+
+	const renderFinalText = () => {
+		if (renderFrame !== null) {
+			cancelAnimationFrame(renderFrame);
+			renderFrame = null;
+		}
+		if (responseText.length > 0) {
+			assistantMessageEl.innerHTML = marked.parse(responseText).trimEnd();
+		}
+	};
+
+	// 返回 true 表示流已结束
+	const handleSseData = (data) => {
+		if (data === "[DONE]") return true;
+		try {
+			const jsonData = JSON.parse(data);
+			// 兼容 Workers AI（response）与 OpenAI（choices[0].delta.content）两种格式
+			let content = "";
+			if (typeof jsonData.response === "string" && jsonData.response.length > 0) {
+				content = jsonData.response;
+			} else if (jsonData.choices?.[0]?.delta?.content) {
+				content = jsonData.choices[0].delta.content;
+			}
+			if (content) {
+				responseText += content;
+				flushAssistantText();
+			}
+		} catch (e) {
+			console.error("Error parsing SSE data as JSON:", e, data);
+		}
+		return false;
+	};
+
+	try {
+		chatMessages.appendChild(assistantMessageEl);
 		scheduleScrollToBottom();
 
-		// Send request to API
 		const response = await fetch("/api/chat", {
 			method: "POST",
 			headers: {
@@ -208,7 +218,6 @@ async function sendMessage() {
 			}),
 		});
 
-		// Handle errors
 		if (!response.ok) {
 			throw new Error("Failed to get response");
 		}
@@ -216,102 +225,44 @@ async function sendMessage() {
 			throw new Error("Response body is null");
 		}
 
-		// Process streaming response
 		const reader = response.body.getReader();
 		const decoder = new TextDecoder();
-		let responseText = "";
 		let buffer = "";
-		const flushAssistantText = () => {
-			// 使用 Marked.js 渲染 Markdown 内容，移除末尾空白
-			assistantMessageEl.innerHTML = marked.parse(responseText).trimEnd();
-			scheduleScrollToBottom();
-		};
-
 		let sawDone = false;
-		while (true) {
+
+		while (!sawDone) {
 			const { done, value } = await reader.read();
+			const chunk = done
+				? buffer + "\n\n"
+				: buffer + decoder.decode(value, { stream: true });
+			const parsed = extractSseEvents(chunk);
+			buffer = done ? "" : parsed.remaining;
 
-			if (done) {
-				// Process any remaining complete events in buffer
-				const parsed = consumeSseEvents(buffer + "\n\n");
-				for (const data of parsed.events) {
-					if (data === "[DONE]") {
-						break;
-					}
-					try {
-						const jsonData = JSON.parse(data);
-						// Handle both Workers AI format (response) and OpenAI format (choices[0].delta.content)
-						let content = "";
-						if (
-							typeof jsonData.response === "string" &&
-							jsonData.response.length > 0
-						) {
-							content = jsonData.response;
-						} else if (jsonData.choices?.[0]?.delta?.content) {
-							content = jsonData.choices[0].delta.content;
-						}
-						if (content) {
-							responseText += content;
-							flushAssistantText();
-						}
-					} catch (e) {
-						console.error("Error parsing SSE data as JSON:", e, data);
-					}
-				}
-				break;
-			}
-
-			// Decode chunk
-			buffer += decoder.decode(value, { stream: true });
-			const parsed = consumeSseEvents(buffer);
-			buffer = parsed.buffer;
 			for (const data of parsed.events) {
-				if (data === "[DONE]") {
+				if (handleSseData(data)) {
 					sawDone = true;
 					buffer = "";
 					break;
 				}
-				try {
-					const jsonData = JSON.parse(data);
-					// Handle both Workers AI format (response) and OpenAI format (choices[0].delta.content)
-					let content = "";
-					if (
-						typeof jsonData.response === "string" &&
-						jsonData.response.length > 0
-					) {
-						content = jsonData.response;
-					} else if (jsonData.choices?.[0]?.delta?.content) {
-						content = jsonData.choices[0].delta.content;
-					}
-					if (content) {
-						responseText += content;
-						flushAssistantText();
-					}
-				} catch (e) {
-					console.error("Error parsing SSE data as JSON:", e, data);
-				}
 			}
-			if (sawDone) {
-				break;
-			}
+			if (done) break;
 		}
 
-		// Add completed response to chat history
+		renderFinalText();
 		if (responseText.length > 0) {
 			chatHistory.push({ role: "assistant", content: responseText });
 		}
 	} catch (error) {
 		console.error("Error:", error);
-		addMessageToChat(
-			"assistant",
-			"Sorry, there was an error processing your request.",
-		);
+		renderFinalText();
+		if (responseText.length === 0) {
+			assistantMessageEl.remove();
+		}
+		addMessageToChat("assistant", ERROR_MESSAGE);
 	} finally {
-		// Hide typing indicator
-		userInput.placeholder = "Type your message here...";
+		userInput.placeholder = PLACEHOLDER;
 		userInput.classList.remove("thinking");
 
-		// Re-enable input
 		isProcessing = false;
 		userInput.disabled = false;
 		sendButton.disabled = false;
@@ -320,23 +271,28 @@ async function sendMessage() {
 }
 
 /**
- * Helper function to add message to chat
+ * 向聊天列表追加一条消息，用户消息按纯文本显示，助手消息按 Markdown 渲染。
  */
 function addMessageToChat(role, content) {
 	const messageEl = document.createElement("div");
 	messageEl.className = `message ${role}-message`;
-	// 使用 Marked.js 渲染 Markdown 内容
-	messageEl.innerHTML = marked.parse(content).trimEnd();
+	if (role === "user") {
+		const textEl = document.createElement("p");
+		textEl.textContent = content;
+		messageEl.appendChild(textEl);
+	} else {
+		messageEl.innerHTML = marked.parse(content).trimEnd();
+	}
 	chatMessages.appendChild(messageEl);
-
-	// Scroll to bottom
 	scheduleScrollToBottom();
 }
 
-function consumeSseEvents(buffer) {
-	// 统一所有换行风格
+/**
+ * 从 SSE 缓冲区中提取完整事件，并返回未闭合的剩余内容。
+ */
+function extractSseEvents(buffer) {
+	// 统一换行风格
 	const normalized = buffer.replace(/\r\n?/g, "\n");
-
 	const events = [];
 	let pos = 0;
 
@@ -347,10 +303,8 @@ function consumeSseEvents(buffer) {
 		const rawEvent = normalized.slice(pos, endIndex);
 		pos = endIndex + 2;
 
-		const lines = rawEvent.split("\n");
 		const dataParts = [];
-
-		for (const line of lines) {
+		for (const line of rawEvent.split("\n")) {
 			if (line.startsWith("data:")) {
 				const value = line.slice(5).trimStart();
 				if (value) dataParts.push(value);
@@ -358,13 +312,9 @@ function consumeSseEvents(buffer) {
 		}
 
 		if (dataParts.length > 0) {
-			const eventData = dataParts.join("\n").trim();
-			events.push(eventData);
+			events.push(dataParts.join("\n").trim());
 		}
 	}
 
-	// 取出剩余部分，并清理尾部无意义换行
-	let remaining = normalized.slice(pos).trimEnd();
-
-	return { events, buffer: remaining };
+	return { events, remaining: normalized.slice(pos) };
 }
