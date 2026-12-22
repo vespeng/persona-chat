@@ -12,11 +12,18 @@ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e)
 	localStorage.setItem("theme", newTheme);
 });
 
+let themeAnimation = null;
+
 document.getElementById("theme-toggle").addEventListener("click", function () {
 	const html = document.documentElement;
 	const isDark = html.getAttribute("data-theme") === "dark";
 	const newTheme = isDark ? "light" : "dark";
 	const overlay = document.getElementById("theme-overlay");
+
+	if (themeAnimation) {
+		themeAnimation.cancel();
+		themeAnimation = null;
+	}
 
 	// 从 CSS 变量读取切换前后的背景色，避免在脚本中硬编码颜色
 	const oldBg = getComputedStyle(html).getPropertyValue("--color-bg").trim();
@@ -46,13 +53,17 @@ document.getElementById("theme-toggle").addEventListener("click", function () {
 			easing: "cubic-bezier(0.4, 0, 0.2, 1)",
 		},
 	);
+	themeAnimation = animation;
 
 	animation.onfinish = () => {
+		if (themeAnimation !== animation) return;
+
 		overlay.style.display = "none";
 		overlay.style.clipPath = "";
 		document.body.style.backgroundColor = "";
 		html.style.backgroundColor = "";
 		document.body.classList.remove("theme-transitioning");
+		themeAnimation = null;
 	};
 });
 
@@ -69,6 +80,7 @@ const WELCOME_MESSAGES = [
 const PLACEHOLDER = "Ask me anything...";
 const ERROR_MESSAGE = "Sorry, there was an error processing your request.";
 const SCROLL_THROTTLE_MS = 60;
+const INTRO_ANIM_MS = 520; // 略大于 inputSlideToBottom 的 0.5s
 
 // DOM elements
 const chatMessages = document.getElementById("chat-messages");
@@ -85,9 +97,11 @@ let isProcessing = false;
 
 let scrollScheduled = false;
 let lastScrollAt = 0;
+let introAnimating = false;
 
 /**
- * 滚动到聊天区域底部，并按固定间隔节流，避免流式渲染时频繁打断滚动动画。
+ * 滚动到聊天区域底部：首屏过渡期间即时贴底，过渡结束后恢复平滑滚动。
+ * 按固定间隔节流，避免流式渲染时频繁打断滚动动画。
  */
 function scheduleScrollToBottom() {
 	if (scrollScheduled) return;
@@ -97,6 +111,13 @@ function scheduleScrollToBottom() {
 	setTimeout(() => {
 		scrollScheduled = false;
 		lastScrollAt = performance.now();
+
+		if (introAnimating) {
+			chatMessages.style.scrollBehavior = "auto";
+			chatMessages.scrollTop = chatMessages.scrollHeight;
+			return;
+		}
+
 		chatMessages.classList.add("is-scrolling");
 		chatMessages.scrollTo({
 			top: chatMessages.scrollHeight,
@@ -140,11 +161,18 @@ async function sendMessage() {
 	// 首次发送时切换到聊天界面
 	if (!document.body.classList.contains("chat-started")) {
 		document.body.classList.add("chat-started");
+		introAnimating = true;
+
+		window.setTimeout(() => {
+			introAnimating = false;
+			chatMessages.style.scrollBehavior = "";
+		}, INTRO_ANIM_MS);
+
 		chatMessages.innerHTML = "";
 	}
 
 	isProcessing = true;
-	userInput.disabled = true;
+	userInput.readOnly = true;
 	sendButton.disabled = true;
 
 	addMessageToChat("user", message);
@@ -264,9 +292,12 @@ async function sendMessage() {
 		userInput.classList.remove("thinking");
 
 		isProcessing = false;
-		userInput.disabled = false;
+		userInput.readOnly = false;
 		sendButton.disabled = false;
-		userInput.focus();
+
+		if (document.activeElement !== userInput) {
+			userInput.focus({ preventScroll: true });
+		}
 	}
 }
 

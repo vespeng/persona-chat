@@ -277,8 +277,6 @@ body.chat-started .message-input {
 	/* Firefox 滚动条 */
 	scrollbar-width: thin;
 	scrollbar-color: var(--color-scrollbar) transparent;
-	/* 仅在滚动时启用合成层加速 */
-	will-change: scroll-position;
 	contain: layout style;
 }
 
